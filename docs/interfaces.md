@@ -11,7 +11,8 @@
 | `src/logic/Tokenizer.ts` | 토큰화 | 11/19 |
 | `src/logic/SyntaxChecker.ts` | 괄호 짝 맞추기, 오류 | 11/23 |
 | `src/logic/SearchEngine.ts` | 검색, 다음·이전, 모두 바꾸기 | 11/27 |
-| `src/components/FindReplacePanel.tsx` | 지금 있는 초안에 기능 추가 | 11/28 |
+| `src/components/FindReplacePanel.tsx` | 검색·바꾸기 창 (그리기와 키 처리) | 11/28 |
+| `src/hooks/useSearch.ts` | 검색 창 상태와 동작, App 연결 | 11/28 |
 | `src/logic/ShortcutManager.ts` | 단축키 | 11/29 |
 | `src/logic/HistoryManager.ts` | Undo/Redo | 12/1 |
 
@@ -85,6 +86,24 @@ class SearchEngine {
 
 선택 영역을 옮기고 그 줄까지 스크롤하는 일은 Editor(김민서)가 한다.
 
+## 검색·바꾸기 창 (useSearch, FindReplacePanel)
+
+App은 `useSearch({ content, cursor, editorRef, onReplace })`를 부르고 결과를 넘기기만 한다.
+
+```ts
+const search = useSearch({ content: activeFile?.content ?? '', cursor, editorRef, onReplace: handleChange })
+// Ctrl+F → search.show()
+{search.open && <FindReplacePanel {...search.panelProps} />}
+<Editor matches={search.matches} currentMatch={search.current} ... />
+```
+
+- 찾기 칸에 입력하면 바로 찾는다. 본문, 검색어, 단어 단위, 커서 중 하나가 바뀌면 다시 찾는다(검색 창이 열려 있을 때만).
+- 현재 위치는 따로 저장하지 않고 커서 뒤의 첫 결과로 정한다. 다음·이전은 `editorRef.current.selectRange(start, end, { focus: false })`로 그 결과를 선택하고, 커서가 옮겨지면 현재 위치도 따라 바뀐다. 포커스는 찾기 칸에 남아 Enter를 계속 누를 수 있다.
+- 찾기 칸에서 Enter 다음, Shift+Enter 이전, Esc 닫기. 닫으면 배경을 지우고 편집 영역에 포커스를 돌려준다.
+- 결과가 없으면 "결과 없음", 이전·다음·모두 바꾸기 비활성. 검색어가 비어 있으면 개수를 표시하지 않는다.
+- 모두 바꾸기는 `onReplace(바뀐 본문)`을 부르고 창에 "n개를 바꿨습니다"를 표시한다. 12/2~12/3 Undo 연결 때 이 직전 상태를 기록한다.
+- 배경: 찾은 곳 `search-match`(노랑), 현재 위치 `search-current`(주황). C 파일이 아니어도 그린다.
+
 ## HistoryManager
 
 파일마다 하나씩 만든다. App이 `Map<파일 id, HistoryManager>`로 보관하고 탭을 닫으면 지운다.
@@ -147,7 +166,7 @@ interface HighlightLayerProps {
 |---|---|
 | 11/18 | Editor가 HighlightLayer를 textarea 뒤에 겹치고, 커서 위치(offset)와 스크롤 값을 넘겨 줌 |
 | 11/25 | App이 `useSyntaxReport()`로 받은 `report.issues`로 상태바 문구와 줄 번호 옆 빨간 점을 그림 (11/26 기준 아직 없음: 상태바는 "문법 검사: 대기 중") |
-| 11/28 | Editor에 "start~end를 선택하고 그 줄까지 스크롤" 메서드 |
+| 11/28 | Editor에 "start~end를 선택하고 그 줄까지 스크롤" 메서드 (끝남: `EditorHandle.selectRange`, `feat/file-manager`) |
 | 11/30 | App의 keydown 처리를 `ShortcutManager.handle()`로 바꿈 |
 | 12/2 | Editor 입력 처리에 HistoryManager 연결(함께) |
 | 12/3 | 파일 삭제·예외 처리 PR (12/4 조립에서 합치기 위해) |

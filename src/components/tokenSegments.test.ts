@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SyntaxChecker } from '../logic/SyntaxChecker'
 import { Tokenizer } from '../logic/Tokenizer'
 import type { Token } from '../types'
-import { segmentsOf } from './tokenSegments'
+import { segmentsOf, withMatches, type Segment } from './tokenSegments'
 
 const tokenizer = new Tokenizer()
 const segments = (code: string) => segmentsOf(code, tokenizer.tokenize(code))
@@ -107,5 +107,69 @@ describe('segmentsOf 괄호 (FR-15, FR-17)', () => {
         .map((s) => s.text)
         .join(''),
     ).toBe(code)
+  })
+})
+
+describe('withMatches 검색 배경 (FR-20)', () => {
+  const plain = (text: string): Segment[] => [{ text, className: null }]
+  const pairs = (segments: Segment[]) => segments.map((s) => [s.text, s.className])
+
+  it('결과가 없으면 조각을 그대로 돌려준다', () => {
+    const segments = plain('count')
+    expect(withMatches(segments, [], -1)).toBe(segments)
+  })
+
+  it('찾은 곳은 search-match, 현재 위치는 search-current로 자른다', () => {
+    const matches = [
+      { start: 0, end: 5 },
+      { start: 12, end: 17 },
+    ]
+    expect(pairs(withMatches(plain('count Count count'), matches, 1))).toEqual([
+      ['count', 'search-match'],
+      [' Count ', null],
+      ['count', 'search-current'],
+    ])
+  })
+
+  it('토큰 색과 배경을 함께 붙이고, 결과가 여러 조각에 걸치면 조각마다 나눈다', () => {
+    // a(b) 에서 a(b를 찾으면 기호 a와 괄호 (, 기호 b에 걸친다
+    const code = 'f(a(b))'
+    const report = new SyntaxChecker().check(code)
+    const segments = segmentsOf(code, report.tokens, report.brackets)
+    expect(pairs(withMatches(segments, [{ start: 2, end: 5 }], 0))).toEqual([
+      ['f', null],
+      ['(', 'br-0'],
+      ['a', 'search-current'],
+      ['(', 'br-1 search-current'],
+      ['b', 'search-current'],
+      [')', 'br-1'],
+      [')', 'br-0'],
+    ])
+  })
+
+  it('한 조각 안에 결과가 여러 개 있어도 나눈다', () => {
+    const matches = [
+      { start: 1, end: 2 },
+      { start: 3, end: 4 },
+    ]
+    expect(pairs(withMatches([{ text: '"a,a"', className: 'tok-string' }], matches, -1))).toEqual([
+      ['"', 'tok-string'],
+      ['a', 'tok-string search-match'],
+      [',', 'tok-string'],
+      ['a', 'tok-string search-match'],
+      ['"', 'tok-string'],
+    ])
+  })
+
+  it('배경을 입혀도 이어 붙이면 원문과 같다', () => {
+    const code = 'int count;\n/* count */ count++;\n'
+    const report = new SyntaxChecker().check(code)
+    const matches = [
+      { start: 4, end: 9 },
+      { start: 14, end: 19 },
+      { start: 23, end: 28 },
+    ]
+    const result = withMatches(segmentsOf(code, report.tokens, report.brackets), matches, 2)
+    expect(result.map((s) => s.text).join('')).toBe(code)
   })
 })

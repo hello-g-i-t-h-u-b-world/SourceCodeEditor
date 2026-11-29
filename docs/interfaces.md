@@ -142,6 +142,22 @@ function comboOf(event: KeyboardEvent): string
 ```
 
 조합 문자열은 `Ctrl` → `Shift` → `Alt` → 키 순서로 쓰고, 영문 키는 대문자로 쓴다.
+`register`와 `unregister`는 `"cmd+s"`, `"ctrl+S"`처럼 써도 `normalizeCombo()`로 같은 모양(`"Ctrl+S"`)으로 맞춘다. 같은 조합을 다시 등록하면 나중 것으로 바뀐다. 수정 키만 누른 이벤트는 `comboOf()`가 `''`를 돌려주어 아무것도 실행하지 않는다.
+
+App에서 쓰는 예(11/30 김민서 연결):
+
+```ts
+const [shortcuts] = useState(() => new ShortcutManager())
+useEffect(() => {
+  shortcuts.register('Ctrl+F', () => search.show())
+  shortcuts.register('Ctrl+S', handleSave)
+  shortcuts.register('Ctrl+Shift+Z', () => {}) // 브라우저 기본 다시 실행만 막는다
+  // Ctrl+Z, Ctrl+Y는 12/2 Undo 연결 때 등록
+  const onKeyDown = (e: KeyboardEvent) => shortcuts.handle(e)
+  window.addEventListener('keydown', onKeyDown)
+  return () => window.removeEventListener('keydown', onKeyDown)
+})
+```
 
 등록하는 단축키는 Ctrl+F(검색 창), Ctrl+S(저장), Ctrl+Z(되돌리기), Ctrl+Y(다시 실행) 네 개다. macOS에서는 같은 글자에 Cmd를 눌러도 같게 동작한다. Ctrl+Shift+Z(macOS에서는 Cmd+Shift+Z)는 다시 실행으로 쓰지 않지만, 브라우저 기본 동작만 막는 빈 동작으로 등록한다. 막지 않으면 브라우저가 textarea에서 자체 다시 실행을 해서 HistoryManager 기록과 본문이 어긋난다(설계서 3.4의 "브라우저 기본 되돌리기는 막는다").
 

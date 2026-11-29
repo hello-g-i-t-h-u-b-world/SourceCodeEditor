@@ -112,3 +112,34 @@ describe('HighlightLayer 괄호 (FR-15, FR-17)', () => {
     expect(textOf(render(code, reportOf(code), 9))).toBe(`${code} `)
   })
 })
+
+describe('HighlightLayer 검색 배경 (FR-20)', () => {
+  const renderWith = (code: string, report: SyntaxReport | null, current: number) =>
+    preOf(
+      renderToStaticMarkup(
+        <HighlightLayer
+          code={code}
+          report={report}
+          matches={[
+            { start: 0, end: 1 },
+            { start: 4, end: 5 },
+          ]}
+          currentMatch={current}
+          cursor={-1}
+        />,
+      ),
+    )
+
+  it('찾은 곳은 노랑(search-match), 현재 위치는 주황(search-current) 클래스로 그린다', () => {
+    const spans = [...renderWith('a = a;', reportOf('a = a;'), 1).querySelectorAll('span')]
+    expect(spans.map((s) => [s.className, s.textContent])).toEqual([
+      ['search-match', 'a'],
+      ['search-current', 'a'],
+    ])
+  })
+
+  it('C 파일이 아니어도(report가 null) 검색 배경은 그린다', () => {
+    const spans = [...renderWith('a = a;', null, 0).querySelectorAll('span')]
+    expect(spans.map((s) => s.className)).toEqual(['search-current', 'search-match'])
+  })
+})

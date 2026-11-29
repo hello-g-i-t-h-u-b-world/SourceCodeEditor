@@ -7,6 +7,7 @@ import OpenDialog from './components/OpenDialog'
 import StatusBar from './components/StatusBar'
 import TabBar from './components/TabBar'
 import Toolbar from './components/Toolbar'
+import { useSearch } from './hooks/useSearch'
 import { useSyntaxReport } from './hooks/useSyntaxReport'
 import { AutoSaver } from './logic/AutoSaver'
 import { FileError, FileManager } from './logic/FileManager'
@@ -45,11 +46,10 @@ function App() {
     setActiveId(fm.activeId)
   }
 
-  // 검색 결과로 옮길 때 editorRef.current.selectRange(start, end)를 부른다(SearchEngine 연결 때 사용)
+  // 검색 결과로 옮길 때 editorRef.current.selectRange(start, end)를 부른다(useSearch)
   const editorRef = useRef<EditorHandle>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [newFileError, setNewFileError] = useState<string | null>(null)
-  const [showFind, setShowFind] = useState(false)
   const [cursor, setCursor] = useState({ line: 1, column: 1 })
   // 상태 표시줄 오른쪽: 자동 저장 시각, 저장 실패·열기 실패 안내
   const [notice, setNotice] = useState(restored.error ?? '자동 저장: 15초마다')
@@ -207,17 +207,19 @@ function App() {
     setDialog(null)
   }
 
-  // TODO(이재성): 단어 검색 — SearchEngine 연결
-  const handleFind = (_query: string) => {}
-
-  // TODO(이재성): 모두 바꾸기 — SearchEngine 연결
-  const handleReplaceAll = (_query: string, _replacement: string) => {}
-
   const handleChange = (content: string) => {
     if (!activeId) return
     fm.updateContent(activeId, content)
     sync()
   }
+
+  // 검색·바꾸기 창(FR-19~FR-22). 상태와 동작은 useSearch(이재성)에 있다.
+  const search = useSearch({
+    content: activeFile?.content ?? '',
+    cursor,
+    editorRef,
+    onReplace: handleChange,
+  })
 
   // 단축키: Ctrl+F 검색/바꾸기 창, Ctrl+S 저장 (ShortcutManager가 생기면 그쪽으로 옮긴다)
   useEffect(() => {
@@ -226,7 +228,7 @@ function App() {
       const key = e.key.toLowerCase()
       if (key === 'f') {
         e.preventDefault() // 브라우저 기본 검색창 막기
-        setShowFind(true)
+        search.show()
       } else if (key === 's') {
         e.preventDefault()
         handleSave()
@@ -260,20 +262,15 @@ function App() {
       />
 
       <main className="workspace">
-        {showFind && (
-          <FindReplacePanel
-            matchCount={null}
-            onFind={handleFind}
-            onReplaceAll={handleReplaceAll}
-            onClose={() => setShowFind(false)}
-          />
-        )}
+        {search.open && <FindReplacePanel {...search.panelProps} />}
         {activeFile ? (
           <Editor
             ref={editorRef}
             key={activeFile.id}
             content={activeFile.content}
             report={report}
+            matches={search.matches}
+            currentMatch={search.current}
             onChange={handleChange}
             onCursorChange={(line, column) => setCursor({ line, column })}
           />

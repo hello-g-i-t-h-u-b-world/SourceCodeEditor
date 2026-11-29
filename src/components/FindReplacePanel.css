@@ -1,0 +1,31 @@
+/* 검색·바꾸기 창에서 App.css의 .find-panel에 더한 부분 (이재성) */
+.find-row button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.find-row button:disabled:hover {
+  background: var(--bg-input);
+}
+
+.find-options {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.find-row.find-options input {
+  width: auto; /* .find-row input의 너비(220px)를 체크박스에는 쓰지 않는다 */
+  margin: 0;
+}
+
+.find-options label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.replace-message {
+  margin-left: auto;
+  color: var(--text);
+}

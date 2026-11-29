@@ -1,4 +1,4 @@
-import type { BracketInfo, Token, TokenType } from '../types'
+import type { BracketInfo, Match, Token, TokenType } from '../types'
 
 // 색 표시 층이 그릴 조각 하나. className이 null이면 색 없이 그린다.
 export interface Segment {
@@ -71,4 +71,44 @@ function coversAll(code: string, tokens: Token[]) {
     pos = t.end
   }
   return pos === code.length
+}
+
+// 검색 결과 배경을 조각에 더한다. 찾은 곳은 search-match(노랑), 현재 위치는 search-current(주황)이다(FR-20).
+// 찾은 곳은 토큰 경계와 상관없이 놓이므로(예: a(b는 기호와 괄호에 걸친다) 그 경계에서 조각을 더 자른다.
+// matches는 앞에서부터 겹치지 않게 정렬되어 있다(SearchEngine.search). O(조각 수 + 결과 수)
+export function withMatches(segments: Segment[], matches: readonly Match[], current: number): Segment[] {
+  if (matches.length === 0) return segments
+
+  const out: Segment[] = []
+  let m = 0 // 아직 끝나지 않은 첫 결과
+  let pos = 0 // 지금 조각이 시작하는 본문 위치
+
+  for (const segment of segments) {
+    const end = pos + segment.text.length
+    let at = pos // 이 조각에서 아직 내보내지 않은 첫 위치
+    while (at < end) {
+      while (m < matches.length && matches[m].end <= at) m++
+      const match = matches[m]
+      if (!match || match.start >= end) {
+        // 이 조각의 남은 부분에는 결과가 없다
+        out.push({ text: segment.text.slice(at - pos), className: segment.className })
+        break
+      }
+      if (match.start > at) {
+        // 결과 앞의 글자
+        out.push({ text: segment.text.slice(at - pos, match.start - pos), className: segment.className })
+        at = match.start
+      }
+      // 결과 안의 글자. 결과가 조각 밖으로 이어지면 조각 끝에서 자른다.
+      const stop = Math.min(match.end, end)
+      const background = m === current ? 'search-current' : 'search-match'
+      out.push({
+        text: segment.text.slice(at - pos, stop - pos),
+        className: segment.className ? `${segment.className} ${background}` : background,
+      })
+      at = stop
+    }
+    pos = end
+  }
+  return out
 }

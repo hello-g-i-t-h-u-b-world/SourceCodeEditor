@@ -67,3 +67,15 @@
   outline: 1px solid #a0a0a0;
   outline-offset: -1px;
 }
+
+/*
+ * 검색 결과 배경 (FR-20). 찾은 곳은 노랑, 현재 위치는 주황.
+ * 어두운 화면에서 글자가 보이도록 반투명으로 칠한다.
+ */
+.search-match {
+  background: rgba(234, 196, 53, 0.35); /* 노랑 */
+}
+
+.search-current {
+  background: rgba(255, 140, 0, 0.5); /* 주황 */
+}

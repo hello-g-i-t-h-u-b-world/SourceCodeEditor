@@ -11,6 +11,7 @@ import { useSearch } from './hooks/useSearch'
 import { useSyntaxReport } from './hooks/useSyntaxReport'
 import { AutoSaver } from './logic/AutoSaver'
 import { FileError, FileManager } from './logic/FileManager'
+import { comboOf, ShortcutManager } from './logic/ShortcutManager'
 import { StorageService, type StoredFile } from './logic/StorageService'
 import { autoSavedStatus, koreanTime, syntaxStatus } from './statusMessages'
 import { fullName, languageOf, type EditorFile } from './types'
@@ -221,22 +222,31 @@ function App() {
     onReplace: handleChange,
   })
 
-  // 단축키: Ctrl+F 검색/바꾸기 창, Ctrl+S 저장 (ShortcutManager가 생기면 그쪽으로 옮긴다)
+  // FR-23 단축키. ShortcutManager(이재성)가 Ctrl과 macOS의 Cmd를 같은 키로 처리하고,
+  // 등록된 조합이면 브라우저 기본 동작(찾기 창, 페이지 저장)을 막는다. 등록하지 않은 Ctrl+C·V·X·A는 그대로 둔다.
+  const [shortcuts] = useState(() => new ShortcutManager())
+
+  // 등록하는 함수가 handleSave처럼 매번 새로 만들어지므로 렌더링마다 다시 등록한다(같은 조합은 덮어쓴다).
+  useEffect(() => {
+    shortcuts.register('Ctrl+F', () => search.show()) // 검색·바꾸기 창(FR-19)
+    shortcuts.register('Ctrl+S', handleSave) // 저장(FR-04)
+    // 다시 실행은 Ctrl+Y만 쓴다. Ctrl+Shift+Z는 브라우저 자체 다시 실행만 막는다(docs/decisions.md 11/22)
+    shortcuts.register('Ctrl+Shift+Z', () => {})
+    // Ctrl+Z, Ctrl+Y는 HistoryManager 연결 때(12/2) 등록한다
+  })
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!e.ctrlKey) return
-      const key = e.key.toLowerCase()
-      if (key === 'f') {
-        e.preventDefault() // 브라우저 기본 검색창 막기
-        search.show()
-      } else if (key === 's') {
-        e.preventDefault()
-        handleSave()
+      // 대화상자가 떠 있으면 단축키로 뒤의 화면을 바꾸지 않는다(브라우저 기본 동작만 막는다)
+      if (dialog !== null) {
+        if (comboOf(e) === 'Ctrl+S' || comboOf(e) === 'Ctrl+F') e.preventDefault()
+        return
       }
+      shortcuts.handle(e)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  })
+  }, [shortcuts, dialog])
 
   return (
     <div className="app">

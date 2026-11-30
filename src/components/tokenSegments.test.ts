@@ -9,7 +9,18 @@ const segments = (code: string) => segmentsOf(code, tokenizer.tokenize(code))
 
 describe('segmentsOf', () => {
   it('색이 없는 이웃 토큰은 한 조각으로 합친다', () => {
-    expect(segments('int a = (b);')).toEqual([{ text: 'int a = (b);', className: null }])
+    expect(segments('a = (b);')).toEqual([{ text: 'a = (b);', className: null }])
+  })
+
+  it('키워드는 파랑, 숫자는 청록, 전처리기는 보라이고 식별자는 색이 없다 (FR-18)', () => {
+    expect(segments('#define N 10\nint n;')).toEqual([
+      { text: '#define', className: 'tok-preprocessor' },
+      { text: ' N ', className: null },
+      { text: '10', className: 'tok-number' },
+      { text: '\n', className: null },
+      { text: 'int', className: 'tok-keyword' },
+      { text: ' n;', className: null },
+    ])
   })
 
   it('색이 바뀌는 곳에서만 조각을 나눈다', () => {
@@ -85,7 +96,7 @@ describe('segmentsOf 괄호 (FR-15, FR-17)', () => {
       'br-0 br-active',
       null,
       'br-1',
-      null,
+      'tok-number',
       'br-1',
       'br-0 br-active',
     ])

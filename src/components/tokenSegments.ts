@@ -6,9 +6,11 @@ export interface Segment {
   className: string | null
 }
 
-// 토큰 종류 → CSS 클래스. 여기에 없는 종류는 기본 글자색으로 그린다.
-// 12/1 Tokenizer 2단계에서 keyword(파랑), number(청록), preprocessor(보라)를 더한다.
+// 토큰 종류 → CSS 클래스 (설계서 3.2 출력). 여기에 없는 종류(identifier, symbol, space)는 기본 글자색으로 그린다.
 const CLASS_OF: Partial<Record<TokenType, string>> = {
+  keyword: 'tok-keyword',
+  number: 'tok-number',
+  preprocessor: 'tok-preprocessor',
   comment: 'tok-comment',
   string: 'tok-string',
   char: 'tok-string',

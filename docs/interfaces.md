@@ -28,6 +28,9 @@ class Tokenizer {
 }
 ```
 
+- 11/30 2단계까지 끝났다. 설계서 3.4 토큰화 표의 규칙을 모두 쓴다: 주석, 문자열, 문자, 전처리기(줄 앞에 공백만 있을 때 `#`과 지시어 단어), keyword(C 키워드 32개, `C_KEYWORDS`로 내보냄)·identifier(영문자·_로 시작), number(숫자로 시작), 괄호, 공백, 그 밖의 글자는 한 글자씩 symbol(한글 포함).
+- 색: keyword 파랑 `tok-keyword`, number 청록 `tok-number`, preprocessor 보라 `tok-preprocessor`, 주석 초록, 문자열·문자 주황. identifier와 symbol은 기본 글자색.
+
 ## SyntaxChecker
 
 ```ts

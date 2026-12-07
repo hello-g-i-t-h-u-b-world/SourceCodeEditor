@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
-import type { SyntaxReport } from '../types'
+import type { Match, SyntaxReport } from '../types'
 import { lineIndexOf, scrollTopFor } from './editorScroll'
 import HighlightLayer from './HighlightLayer'
 
@@ -14,6 +14,8 @@ export interface EditorHandle {
 interface EditorProps {
   content: string
   report: SyntaxReport | null // C 파일이 아니면 null → 색 없이 그린다
+  matches?: readonly Match[] // 검색 창에서 찾은 곳(노랑 배경). 검색 창이 닫혀 있으면 빈 배열
+  currentMatch?: number // 현재 위치(주황 배경). 없으면 -1
   onChange: (content: string) => void
   onCursorChange: (line: number, column: number) => void
   ref?: Ref<EditorHandle>
@@ -21,7 +23,17 @@ interface EditorProps {
 
 const TAB = '    ' // Tab 키는 공백 4칸(FR-10)
 
-export default function Editor({ content, report, onChange, onCursorChange, ref }: EditorProps) {
+const NO_MATCHES: readonly Match[] = []
+
+export default function Editor({
+  content,
+  report,
+  matches = NO_MATCHES,
+  currentMatch = -1,
+  onChange,
+  onCursorChange,
+  ref,
+}: EditorProps) {
   const gutterRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const layerRef = useRef<HTMLPreElement>(null)
@@ -104,8 +116,8 @@ export default function Editor({ content, report, onChange, onCursorChange, ref 
           ref={layerRef}
           code={content}
           report={report}
-          matches={[]}
-          currentMatch={-1}
+          matches={matches}
+          currentMatch={currentMatch}
           cursor={caret}
         />
         <textarea

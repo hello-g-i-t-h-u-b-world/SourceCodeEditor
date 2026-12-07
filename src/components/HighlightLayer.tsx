@@ -1,26 +1,33 @@
 import { useMemo, type Ref } from 'react'
 import { syntaxChecker } from '../hooks/useSyntaxReport'
 import type { Match, SyntaxReport } from '../types'
-import { segmentsOf } from './tokenSegments'
+import { segmentsOf, withMatches } from './tokenSegments'
 import './HighlightLayer.css'
 
 export interface HighlightLayerProps {
   code: string
   report: SyntaxReport | null // C 파일(.c, .h)이 아니면 null → 색 없이 본문만 그린다
-  matches: Match[] // 찾은 곳: 노랑 배경
+  matches: readonly Match[] // 찾은 곳: 노랑 배경
   currentMatch: number // 현재 위치: 주황 배경. 없으면 -1
   cursor: number // textarea의 selectionStart. 커서 옆 괄호와 짝에 테두리
   ref?: Ref<HTMLPreElement> // Editor가 scrollTop·scrollLeft를 맞출 때 쓴다
 }
 
 // 색 표시 층. textarea 뒤에 겹쳐 놓고, 사용자는 이 층의 글자를 보고 textarea에 입력한다.
-// 토큰 색(주석 초록, 문자열·문자 주황), 괄호 색과 오류 표시, 커서 옆 괄호 테두리를 그린다.
-// 검색 배경(11/28)은 다음에 더한다.
-export default function HighlightLayer({ code, report, cursor, ref }: HighlightLayerProps) {
+// 토큰 색(주석 초록, 문자열·문자 주황), 괄호 색과 오류 표시, 커서 옆 괄호 테두리, 검색 결과 배경을 그린다.
+// 검색 배경은 C 파일이 아니어도(report가 null이어도) 그린다.
+export default function HighlightLayer({
+  code,
+  report,
+  matches,
+  currentMatch,
+  cursor,
+  ref,
+}: HighlightLayerProps) {
   const [activeAt, activePartner] = report ? activePairAt(cursor) : NO_PAIR
 
   // 본문이 바뀌거나 테두리를 그릴 괄호가 바뀔 때만 다시 나눈다. 커서가 괄호 밖에서만 움직이면 다시 계산하지 않는다.
-  const segments = useMemo(
+  const tokenSegments = useMemo(
     () =>
       report
         ? segmentsOf(
@@ -31,6 +38,11 @@ export default function HighlightLayer({ code, report, cursor, ref }: HighlightL
           )
         : [{ text: code, className: null }],
     [code, report, activeAt, activePartner],
+  )
+  // 검색 결과가 바뀔 때는 토큰 조각은 그대로 두고 배경만 다시 입힌다.
+  const segments = useMemo(
+    () => withMatches(tokenSegments, matches, currentMatch),
+    [tokenSegments, matches, currentMatch],
   )
 
   return (

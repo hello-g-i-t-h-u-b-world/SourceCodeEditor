@@ -64,7 +64,24 @@ describe('Tokenizer 단위 테스트 (설계서 3.5)', () => {
     const code = '"abc\nx'
     expect(view(code)).toEqual([
       ['string', '"abc', true],
-      ['symbol', 'x', false],
+      ['identifier', 'x', false],
+    ])
+  })
+
+  it('U-06: #include는 preprocessor, int는 keyword, x는 identifier, 10은 number (2단계)', () => {
+    const code = '#include <stdio.h>\nint x = 10;'
+    expect(view(code)).toEqual([
+      ['preprocessor', '#include', false],
+      ['symbol', '<', false],
+      ['identifier', 'stdio', false],
+      ['symbol', '.', false],
+      ['identifier', 'h', false],
+      ['symbol', '>', false],
+      ['keyword', 'int', false],
+      ['identifier', 'x', false],
+      ['symbol', '=', false],
+      ['number', '10', false],
+      ['symbol', ';', false],
     ])
   })
 })
@@ -83,26 +100,15 @@ describe('Tokenizer 1단계 규칙', () => {
 
   it('이어진 공백, 탭, 줄바꿈은 space 토큰 하나로 묶는다', () => {
     const tokens = tokenizer.tokenize('a \t\n  b')
-    expect(tokens.map((t) => t.type)).toEqual(['symbol', 'space', 'symbol'])
+    expect(tokens.map((t) => t.type)).toEqual(['identifier', 'space', 'identifier'])
     expect(tokens[1]).toMatchObject({ start: 1, end: 6 })
-  })
-
-  it('1단계에서는 영문자, 숫자, 기호, 한글을 한 글자씩 symbol로 둔다', () => {
-    expect(view('x=10;합').map(([type, text]) => `${type}:${text}`)).toEqual([
-      'symbol:x',
-      'symbol:=',
-      'symbol:1',
-      'symbol:0',
-      'symbol:;',
-      'symbol:합',
-    ])
   })
 
   it('한 줄 주석은 줄바꿈을 포함하지 않는다', () => {
     const code = '// a\nb'
     expect(view(code)).toEqual([
       ['comment', '// a', false],
-      ['symbol', 'b', false],
+      ['identifier', 'b', false],
     ])
   })
 
@@ -136,7 +142,7 @@ describe('Tokenizer 1단계 규칙', () => {
   it('역슬래시 두 개 뒤의 따옴표에서는 문자열이 끝난다', () => {
     expect(view('"a\\\\" x')).toEqual([
       ['string', '"a\\\\"', false],
-      ['symbol', 'x', false],
+      ['identifier', 'x', false],
     ])
   })
 
@@ -163,6 +169,127 @@ describe('Tokenizer 1단계 규칙', () => {
   })
 })
 
+describe('Tokenizer 2단계 규칙', () => {
+  // [종류:글자] 목록. 공백 토큰은 뺀다.
+  const kinds = (code: string) => view(code).map(([type, text]) => `${type}:${text}`)
+
+  it('공백 없이 붙여 쓴 count=0;도 count, =, 0, ;로 나눈다', () => {
+    expect(kinds('count=0;')).toEqual(['identifier:count', 'symbol:=', 'number:0', 'symbol:;'])
+  })
+
+  it('C 키워드 32개는 모두 keyword이다', () => {
+    const keywords =
+      'auto break case char const continue default do double else enum extern float for goto if ' +
+      'int long register return short signed sizeof static struct switch typedef union unsigned void volatile while'
+    const tokens = view(keywords)
+    expect(tokens).toHaveLength(32)
+    expect(tokens.every(([type]) => type === 'keyword')).toBe(true)
+  })
+
+  it('키워드와 비슷한 단어, 대문자, C++ 키워드는 identifier이다', () => {
+    expect(kinds('integer For INT _if if2 printf main bool class')).toEqual([
+      'identifier:integer',
+      'identifier:For',
+      'identifier:INT',
+      'identifier:_if',
+      'identifier:if2',
+      'identifier:printf',
+      'identifier:main',
+      'identifier:bool',
+      'identifier:class',
+    ])
+  })
+
+  it('단어는 영문자·숫자·_가 이어지는 동안이다', () => {
+    expect(kinds('max_value2+_tmp')).toEqual([
+      'identifier:max_value2',
+      'symbol:+',
+      'identifier:_tmp',
+    ])
+  })
+
+  it('숫자는 숫자·영문자·.이 이어지는 동안이다 (10, 3.14, 0x1F, 10L, 1.5f)', () => {
+    expect(kinds('10 3.14 0x1F 10L 1.5f 0777 10UL')).toEqual([
+      'number:10',
+      'number:3.14',
+      'number:0x1F',
+      'number:10L',
+      'number:1.5f',
+      'number:0777',
+      'number:10UL',
+    ])
+  })
+
+  it('지수 표기의 부호는 숫자에 넣고, 그 밖의 + -는 기호다', () => {
+    expect(kinds('1e-5 2.5E+3 0x1p-3 a-1 0xE-1')).toEqual([
+      'number:1e-5',
+      'number:2.5E+3',
+      'number:0x1p-3',
+      'identifier:a',
+      'symbol:-',
+      'number:1',
+      'number:0xE', // 16진수의 E는 지수가 아니다
+      'symbol:-',
+      'number:1',
+    ])
+  })
+
+  it('숫자로 시작하지 않는 .5와 단어 안의 숫자는 숫자 토큰이 아니다', () => {
+    expect(kinds('.5 x1')).toEqual(['symbol:.', 'number:5', 'identifier:x1'])
+  })
+
+  it('전처리기는 # 과 바로 뒤 지시어 단어까지이고, 줄의 나머지는 다른 규칙으로 읽는다', () => {
+    expect(kinds('#define MAX 100')).toEqual([
+      'preprocessor:#define',
+      'identifier:MAX',
+      'number:100',
+    ])
+    expect(kinds('#include "my.h"')).toEqual(['preprocessor:#include', 'string:"my.h"'])
+  })
+
+  it('줄 앞에 공백·탭만 있으면 # 은 전처리기이다', () => {
+    expect(kinds('int a;\n  \t#ifdef X\n#endif')).toEqual([
+      'keyword:int',
+      'identifier:a',
+      'symbol:;',
+      'preprocessor:#ifdef',
+      'identifier:X',
+      'preprocessor:#endif',
+    ])
+  })
+
+  it('# 과 지시어 사이의 공백도 전처리기에 넣는다', () => {
+    expect(kinds('#  define X')).toEqual(['preprocessor:#  define', 'identifier:X'])
+  })
+
+  it('줄 중간의 # 은 기호이다', () => {
+    expect(kinds('a #b')).toEqual(['identifier:a', 'symbol:#', 'identifier:b'])
+    // 설계서대로 줄 앞에 공백만 있을 때만 전처리기로 본다. 앞에 주석이 있으면 기호다
+    expect(kinds('/* c */ #define')).toEqual(['comment:/* c */', 'symbol:#', 'identifier:define'])
+  })
+
+  it('지시어 단어가 없는 # 은 # 한 글자만 전처리기이다', () => {
+    expect(kinds('#\n# 1')).toEqual(['preprocessor:#', 'preprocessor:#', 'number:1'])
+  })
+
+  it('주석·문자열 안의 키워드, 숫자, # 은 따로 토큰이 되지 않는다', () => {
+    expect(kinds('// int 10 #if\n"for 3 #x"')).toEqual([
+      'comment:// int 10 #if',
+      'string:"for 3 #x"',
+    ])
+  })
+
+  it('한글은 단어가 아니므로 한 글자씩 symbol이다', () => {
+    expect(kinds('합계=a합')).toEqual([
+      'symbol:합',
+      'symbol:계',
+      'symbol:=',
+      'identifier:a',
+      'symbol:합',
+    ])
+  })
+})
+
 describe('토큰을 이어 붙이면 원문과 같다', () => {
   const samples = [
     '',
@@ -176,6 +303,10 @@ describe('토큰을 이어 붙이면 원문과 같다', () => {
     '\t합계 += i;\t\t/* 탭 */\r\n',
     '"abc\\',
     '😀 "😀" // 😀',
+    '#include <stdio.h>\n#  define MAX 0x1p-3\nint x=10;',
+    '1e-5+2.5E+3-0xE-1',
+    '#\n  #if\na #b',
+    'int 1',
   ]
 
   it.each(samples)('%j', (code) => {

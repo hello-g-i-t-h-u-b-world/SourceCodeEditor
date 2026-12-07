@@ -21,6 +21,18 @@
  * 토큰 색. 글자 폭이 바뀌면 textarea와 어긋나므로 색만 바꾸고
  * 굵게, 기울임, 크기 변경은 쓰지 않는다.
  */
+.tok-keyword {
+  color: #569cd6; /* 파랑 */
+}
+
+.tok-number {
+  color: #4ec9b0; /* 청록 */
+}
+
+.tok-preprocessor {
+  color: #c586c0; /* 보라 */
+}
+
 .tok-comment {
   color: #6a9955; /* 초록 */
 }

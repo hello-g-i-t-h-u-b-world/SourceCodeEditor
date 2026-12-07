@@ -44,9 +44,20 @@ describe('HighlightLayer 토큰 색 (FR-16)', () => {
     const code = 'int a; // 합계\ns = "x"; c = \'y\';'
     const spans = [...preOf(render(code, reportOf(code))).querySelectorAll('span')]
     expect(spans.map((s) => [s.className, s.textContent])).toEqual([
+      ['tok-keyword', 'int'],
       ['tok-comment', '// 합계'],
       ['tok-string', '"x"'],
       ['tok-string', "'y'"],
+    ])
+  })
+
+  it('키워드는 tok-keyword, 숫자는 tok-number, 전처리기는 tok-preprocessor로 감싸고 식별자·기호는 색이 없다', () => {
+    const code = '#include <stdio.h>\nint x = 10;'
+    const spans = [...preOf(render(code, reportOf(code))).querySelectorAll('span')]
+    expect(spans.map((s) => [s.className, s.textContent])).toEqual([
+      ['tok-preprocessor', '#include'],
+      ['tok-keyword', 'int'],
+      ['tok-number', '10'],
     ])
   })
 
@@ -80,6 +91,7 @@ describe('HighlightLayer 괄호 (FR-15, FR-17)', () => {
     expect(spans.map((s) => [s.className, s.textContent])).toEqual([
       ['br-0', '('],
       ['br-1', '['],
+      ['tok-number', '0'],
       ['br-1', ']'],
       ['br-0', ')'],
       ['br-error', ')'],

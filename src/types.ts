@@ -34,7 +34,7 @@ export const isCFile = (extension: string) => ['c', 'h'].includes(extension.toLo
 // 문법 검사 · 검색 · Undo 타입 (설계서 3.3 핵심 자료구조)
 // ─────────────────────────────────────────────
 
-// 토큰 종류. Tokenizer 1단계에서는 keyword, identifier, number, preprocessor를 만들지 않고 symbol로 둔다.
+// 토큰 종류 (설계서 3.4 1) 토큰화 표). symbol은 그 밖의 글자 한 글자(+ = ; < 등의 기호와 한글)이다.
 export type TokenType =
   | 'keyword'
   | 'identifier'

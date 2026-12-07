@@ -53,6 +53,13 @@ function App() {
   const [dialog, setDialog] = useState<Dialog>(null)
   const [newFileError, setNewFileError] = useState<string | null>(null)
   const [cursor, setCursor] = useState({ line: 1, column: 1 })
+  // 탭을 바꾸거나 파일을 열면 Editor를 새로 만들어 커서가 맨 앞에 온다. 상태 표시줄도 줄 1, 열 1로 맞춘다.
+  // (그대로 두면 이전 파일의 줄·열이 남는다. 12/7 화면 테스트에서 발견)
+  const [cursorFileId, setCursorFileId] = useState(activeId)
+  if (cursorFileId !== activeId) {
+    setCursorFileId(activeId)
+    setCursor({ line: 1, column: 1 })
+  }
   // 상태 표시줄 오른쪽: 자동 저장 시각, 저장 실패·열기 실패 안내
   const [notice, setNotice] = useState(restored.error ?? '자동 저장: 15초마다')
 

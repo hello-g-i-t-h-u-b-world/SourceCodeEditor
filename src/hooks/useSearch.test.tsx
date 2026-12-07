@@ -38,6 +38,7 @@ function Harness({ initial }: { initial: string }) {
       setCursor({ line: 1, column: start + 1 })
     },
     focus: () => {},
+    selection: () => ({ start: 0, end: 0 }),
   })
   const search = useSearch({ content: text, cursor, editorRef, onReplace: setText })
   // 테스트가 읽을 수 있도록 그린 뒤에 밖으로 꺼낸다.

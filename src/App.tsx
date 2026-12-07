@@ -9,8 +9,10 @@ import TabBar from './components/TabBar'
 import Toolbar from './components/Toolbar'
 import { useSearch } from './hooks/useSearch'
 import { useSyntaxReport } from './hooks/useSyntaxReport'
+import { useUndo } from './hooks/useUndo'
 import { AutoSaver } from './logic/AutoSaver'
 import { FileError, FileManager } from './logic/FileManager'
+import { comboOf, ShortcutManager } from './logic/ShortcutManager'
 import { StorageService, type StoredFile } from './logic/StorageService'
 import { autoSavedStatus, koreanTime, syntaxStatus } from './statusMessages'
 import { fullName, languageOf, type EditorFile } from './types'
@@ -213,30 +215,55 @@ function App() {
     sync()
   }
 
+  // Undo/Redo(FR-13). 파일별 기록, 0.5초 입력 묶기, 선택 위치 복원은 useUndo(이재성)에 있다.
+  const undo = useUndo({
+    activeId,
+    openIds: files.map((f) => f.id),
+    content: activeFile?.content ?? '',
+    editorRef,
+    onRestore: handleChange,
+  })
+
   // 검색·바꾸기 창(FR-19~FR-22). 상태와 동작은 useSearch(이재성)에 있다.
   const search = useSearch({
     content: activeFile?.content ?? '',
     cursor,
     editorRef,
-    onReplace: handleChange,
+    onReplace: (content) => {
+      undo.recordNow() // 모두 바꾸기를 Ctrl+Z 한 번으로 되돌릴 수 있게 직전 상태를 기록한다(FR-22)
+      handleChange(content)
+    },
   })
 
-  // 단축키: Ctrl+F 검색/바꾸기 창, Ctrl+S 저장 (ShortcutManager가 생기면 그쪽으로 옮긴다)
+  // FR-23 단축키. ShortcutManager(이재성)가 Ctrl과 macOS의 Cmd를 같은 키로 처리하고,
+  // 등록된 조합이면 브라우저 기본 동작(찾기 창, 페이지 저장)을 막는다. 등록하지 않은 Ctrl+C·V·X·A는 그대로 둔다.
+  const [shortcuts] = useState(() => new ShortcutManager())
+
+  // 등록하는 함수가 handleSave처럼 매번 새로 만들어지므로 렌더링마다 다시 등록한다(같은 조합은 덮어쓴다).
+  useEffect(() => {
+    shortcuts.register('Ctrl+F', () => search.show()) // 검색·바꾸기 창(FR-19)
+    shortcuts.register('Ctrl+S', handleSave) // 저장(FR-04)
+    // 다시 실행은 Ctrl+Y만 쓴다. Ctrl+Shift+Z는 브라우저 자체 다시 실행만 막는다(docs/decisions.md 11/22)
+    shortcuts.register('Ctrl+Shift+Z', () => {})
+    shortcuts.register('Ctrl+Z', undo.undo) // 되돌리기(FR-13). 브라우저 기본 되돌리기는 막는다
+    shortcuts.register('Ctrl+Y', undo.redo) // 다시 실행
+  })
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!e.ctrlKey) return
-      const key = e.key.toLowerCase()
-      if (key === 'f') {
-        e.preventDefault() // 브라우저 기본 검색창 막기
-        search.show()
-      } else if (key === 's') {
-        e.preventDefault()
-        handleSave()
+      // 대화상자가 떠 있으면 단축키로 뒤의 화면을 바꾸지 않는다(브라우저 기본 동작만 막는다)
+      if (dialog !== null) {
+        if (comboOf(e) === 'Ctrl+S' || comboOf(e) === 'Ctrl+F') e.preventDefault()
+        return
       }
+      // 검색 창의 입력 칸에서는 Ctrl+Z·Y가 그 칸의 글자를 되돌린다(본문은 그대로)
+      const combo = comboOf(e)
+      if (e.target instanceof HTMLInputElement && (combo === 'Ctrl+Z' || combo === 'Ctrl+Y')) return
+      shortcuts.handle(e)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  })
+  }, [shortcuts, dialog])
 
   return (
     <div className="app">
@@ -273,6 +300,8 @@ function App() {
             currentMatch={search.current}
             onChange={handleChange}
             onCursorChange={(line, column) => setCursor({ line, column })}
+            onBeforeEdit={undo.onBeforeEdit}
+            onComposingChange={undo.onComposingChange}
           />
         ) : (
           <div className="empty-state">

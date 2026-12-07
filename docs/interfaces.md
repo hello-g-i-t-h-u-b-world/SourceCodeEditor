@@ -132,6 +132,13 @@ class HistoryManager {
 
 입력 묶기(0.5초), 붙여넣기·잘라내기·모두 바꾸기 직전 기록, 한글 조합 중 건너뛰기는 Editor에 연결할 때(12/2~12/3) 함께 처리한다.
 
+## Undo 연결 (useUndo, UndoController) — 12/7
+
+- `UndoController`(src/logic): 파일 id별 HistoryManager, 0.5초 입력 묶기, 한글 조합 중 건너뛰기, 붙여넣기·잘라내기·모두 바꾸기 직전 바로 기록, 되돌리기 전 기다리던 입력 먼저 기록, 닫힌 탭 기록 지우기.
+- `useUndo`(src/hooks): App이 부르는 훅. `onBeforeEdit`, `onComposingChange`는 Editor에, `undo`, `redo`는 Ctrl+Z·Y에, `recordNow`는 모두 바꾸기 직전에 넘긴다.
+- Editor에 더한 것: `onBeforeEdit(before, kind)`, `onComposingChange(composing)` props와 `EditorHandle.selection()`. 내용이 바뀌기 직전 상태는 브라우저의 `beforeinput` 이벤트로 알린다(Tab 4칸은 직접 알림).
+- 검색 창 입력 칸에서 누른 Ctrl+Z·Y는 본문을 되돌리지 않는다. 대화상자가 열려 있으면 단축키를 처리하지 않는다(기존과 같음).
+
 ## ShortcutManager
 
 ```ts

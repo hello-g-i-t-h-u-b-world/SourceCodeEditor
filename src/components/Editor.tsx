@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
-import type { Match, SyntaxReport } from '../types'
+import type { EditKind } from '../logic/UndoController'
+import type { Match, Snapshot, SyntaxReport } from '../types'
 import { lineIndexOf, scrollTopFor } from './editorScroll'
 import HighlightLayer from './HighlightLayer'
 
@@ -9,6 +10,7 @@ export interface EditorHandle {
   // 검색 창 입력이 끊기므로 focus는 고를 수 있게 한다.
   selectRange(start: number, end: number, options?: { focus?: boolean }): void
   focus(): void
+  selection(): { start: number; end: number } // 지금 선택 위치. Undo 기록에 쓴다(이재성 12/7)
 }
 
 interface EditorProps {
@@ -18,8 +20,27 @@ interface EditorProps {
   currentMatch?: number // 현재 위치(주황 배경). 없으면 -1
   onChange: (content: string) => void
   onCursorChange: (line: number, column: number) => void
+  // Undo 연결(이재성 12/7). 내용이 바뀌기 직전 상태와 편집 종류, 한글 조합 시작·끝을 알린다(useUndo)
+  onBeforeEdit?: (before: Snapshot, kind: EditKind) => void
+  onComposingChange?: (composing: boolean) => void
   ref?: Ref<EditorHandle>
 }
+
+// 붙여넣기·잘라내기·끌어다 놓기는 바로 한 단계로 기록한다. 나머지 입력·삭제는 0.5초 단위로 묶는다(설계서 3.4 6)
+const IMMEDIATE_INPUTS = new Set([
+  'insertFromPaste',
+  'insertFromPasteAsQuotation',
+  'insertFromDrop',
+  'deleteByCut',
+  'deleteByDrag',
+  'insertReplacementText',
+])
+
+const snapshotOf = (el: HTMLTextAreaElement): Snapshot => ({
+  content: el.value,
+  selectionStart: el.selectionStart,
+  selectionEnd: el.selectionEnd,
+})
 
 const TAB = '    ' // Tab 키는 공백 4칸(FR-10)
 
@@ -32,6 +53,8 @@ export default function Editor({
   currentMatch = -1,
   onChange,
   onCursorChange,
+  onBeforeEdit,
+  onComposingChange,
   ref,
 }: EditorProps) {
   const gutterRef = useRef<HTMLDivElement>(null)
@@ -86,8 +109,32 @@ export default function Editor({
       focus() {
         textareaRef.current?.focus()
       },
+      selection() {
+        const el = textareaRef.current
+        return { start: el?.selectionStart ?? 0, end: el?.selectionEnd ?? 0 }
+      },
     }),
   )
+
+  // 내용이 바뀌기 직전(beforeinput)에 그때의 상태를 알린다. React의 onBeforeInput은 삭제·잘라내기를 알려 주지
+  // 않아서 브라우저 이벤트를 직접 단다. 브라우저 자체 되돌리기(오른쪽 클릭 메뉴 등)는 편집기 기록과 어긋나므로 막는다.
+  const onBeforeEditRef = useRef(onBeforeEdit)
+  useLayoutEffect(() => {
+    onBeforeEditRef.current = onBeforeEdit
+  })
+  useEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) return
+    const onBeforeInput = (e: InputEvent) => {
+      if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
+        e.preventDefault()
+        return
+      }
+      onBeforeEditRef.current?.(snapshotOf(textarea), IMMEDIATE_INPUTS.has(e.inputType) ? 'immediate' : 'typing')
+    }
+    textarea.addEventListener('beforeinput', onBeforeInput)
+    return () => textarea.removeEventListener('beforeinput', onBeforeInput)
+  }, [])
 
   // 본문이 바뀌면 스크롤바가 생기거나 없어질 수 있으므로 그릴 때마다 다시 맞춘다.
   useLayoutEffect(syncScroll)
@@ -134,11 +181,14 @@ export default function Editor({
             if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return
             e.preventDefault()
             const el = e.currentTarget
+            onBeforeEdit?.(snapshotOf(el), 'typing') // setRangeText는 beforeinput을 보내지 않는다
             el.setRangeText(TAB, el.selectionStart, el.selectionEnd, 'end')
             onChange(el.value)
             reportCursor(el)
           }}
           onSelect={(e) => reportCursor(e.currentTarget)}
+          onCompositionStart={() => onComposingChange?.(true)}
+          onCompositionEnd={() => onComposingChange?.(false)}
           onScroll={syncScroll}
         />
       </div>

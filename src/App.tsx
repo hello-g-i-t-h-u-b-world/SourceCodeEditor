@@ -9,6 +9,7 @@ import TabBar from './components/TabBar'
 import Toolbar from './components/Toolbar'
 import { useSearch } from './hooks/useSearch'
 import { useSyntaxReport } from './hooks/useSyntaxReport'
+import { useUndo } from './hooks/useUndo'
 import { AutoSaver } from './logic/AutoSaver'
 import { FileError, FileManager } from './logic/FileManager'
 import { comboOf, ShortcutManager } from './logic/ShortcutManager'
@@ -214,12 +215,24 @@ function App() {
     sync()
   }
 
+  // Undo/Redo(FR-13). 파일별 기록, 0.5초 입력 묶기, 선택 위치 복원은 useUndo(이재성)에 있다.
+  const undo = useUndo({
+    activeId,
+    openIds: files.map((f) => f.id),
+    content: activeFile?.content ?? '',
+    editorRef,
+    onRestore: handleChange,
+  })
+
   // 검색·바꾸기 창(FR-19~FR-22). 상태와 동작은 useSearch(이재성)에 있다.
   const search = useSearch({
     content: activeFile?.content ?? '',
     cursor,
     editorRef,
-    onReplace: handleChange,
+    onReplace: (content) => {
+      undo.recordNow() // 모두 바꾸기를 Ctrl+Z 한 번으로 되돌릴 수 있게 직전 상태를 기록한다(FR-22)
+      handleChange(content)
+    },
   })
 
   // FR-23 단축키. ShortcutManager(이재성)가 Ctrl과 macOS의 Cmd를 같은 키로 처리하고,
@@ -232,7 +245,8 @@ function App() {
     shortcuts.register('Ctrl+S', handleSave) // 저장(FR-04)
     // 다시 실행은 Ctrl+Y만 쓴다. Ctrl+Shift+Z는 브라우저 자체 다시 실행만 막는다(docs/decisions.md 11/22)
     shortcuts.register('Ctrl+Shift+Z', () => {})
-    // Ctrl+Z, Ctrl+Y는 HistoryManager 연결 때(12/2) 등록한다
+    shortcuts.register('Ctrl+Z', undo.undo) // 되돌리기(FR-13). 브라우저 기본 되돌리기는 막는다
+    shortcuts.register('Ctrl+Y', undo.redo) // 다시 실행
   })
 
   useEffect(() => {
@@ -242,6 +256,9 @@ function App() {
         if (comboOf(e) === 'Ctrl+S' || comboOf(e) === 'Ctrl+F') e.preventDefault()
         return
       }
+      // 검색 창의 입력 칸에서는 Ctrl+Z·Y가 그 칸의 글자를 되돌린다(본문은 그대로)
+      const combo = comboOf(e)
+      if (e.target instanceof HTMLInputElement && (combo === 'Ctrl+Z' || combo === 'Ctrl+Y')) return
       shortcuts.handle(e)
     }
     window.addEventListener('keydown', onKeyDown)
@@ -283,6 +300,8 @@ function App() {
             currentMatch={search.current}
             onChange={handleChange}
             onCursorChange={(line, column) => setCursor({ line, column })}
+            onBeforeEdit={undo.onBeforeEdit}
+            onComposingChange={undo.onComposingChange}
           />
         ) : (
           <div className="empty-state">

@@ -1,32 +1,145 @@
-# React + TypeScript + Vite
+# SourceCodeEditor
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+설치 없이 브라우저에서 바로 쓰는 C 소스 편집기입니다.
+입력할 때마다 괄호 짝과 닫히지 않은 주석·문자열을 검사해서 오류 위치를 바로 보여 줍니다.
 
-Currently, two official plugins are available:
+**바로 써 보기: https://sourcecodeeditor-gamma.vercel.app**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+![괄호 하나가 빠진 코드에서 오류를 표시한 화면](docs/images/syntax-error.png)
 
-## React Compiler
+`printf(` 의 닫는 괄호가 빠지자 짝 없는 `(` 에 빨간 물결 밑줄, 줄 번호 옆에 빨간 점, 상태바에 오류 위치와 내용이 나타납니다.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 주요 기능
 
-## Expanding the Oxlint configuration
+**파일 관리**
+- 새 파일, 열기, 닫기, 저장, 종료
+- 브라우저 저장소(localStorage)에 저장하고, 열기 창에서 저장된 파일 목록을 보거나 삭제
+- 내 컴퓨터의 파일 열기(최대 1MB), 지금 편집 중인 파일을 내 컴퓨터로 다운로드
+- 15초마다 바뀐 파일만 자동 저장
+- 브라우저를 닫았다 다시 열면 열려 있던 탭과 선택한 탭을 그대로 복원
+- 저장하지 않은 파일은 탭에 `●` 표시, 종료할 때 "저장 후 종료 · 저장 안 하고 종료 · 취소" 확인
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+**문법 검사와 색 표시** (`.c`, `.h` 파일)
+- 키워드, 숫자, 문자열, 주석, 전처리기를 서로 다른 색으로 표시
+- 괄호는 깊이마다 다른 색, 커서 옆 괄호와 그 짝을 테두리로 강조
+- 짝 없는 괄호, 닫히지 않은 주석·문자열·문자를 빨간 물결 밑줄과 상태바 문구로 안내
+- 문자열이나 주석 안의 괄호는 검사하지 않음
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+**편집**
+- 검색·바꾸기: 단어 단위 옵션, 몇 번째 결과인지 표시(예: 2/5), 모두 바꾸기
+- 되돌리기·다시 실행 100단계(파일마다 따로 기록)
+- 상태바에 커서의 줄·열, 언어, 마지막 저장 시각 표시
+
+![total을 단어 단위로 검색한 화면](docs/images/search.png)
+
+## 실행 방법
+
+설치 없이 써 보려면 배포된 주소 https://sourcecodeeditor-gamma.vercel.app 를 열면 됩니다. 파일은 그 브라우저의 저장소에 저장됩니다.
+
+내 컴퓨터에서 직접 실행하려면 [Node.js](https://nodejs.org/) 20.19 이상 또는 22.12 이상과 [pnpm](https://pnpm.io/)이 필요합니다.
+
+```bash
+pnpm install
+pnpm dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+브라우저에서 http://localhost:5173 을 엽니다.
+
+포트는 5173으로 고정되어 있습니다. 브라우저 저장소는 주소(포트 포함)마다 따로 쓰이므로, 포트가 바뀌면 저장한 파일이 보이지 않기 때문입니다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `pnpm dev` | 개발 서버 실행 |
+| `pnpm build` | 타입 검사 후 제출용 빌드(`dist/`) |
+| `pnpm preview` | 빌드 결과 미리 보기 |
+| `pnpm test` | 단위 테스트 실행 |
+| `pnpm lint` | 코드 검사(oxlint) |
+
+## 단축키
+
+macOS에서는 Ctrl 대신 Cmd를 눌러도 됩니다. 한글 입력 상태에서도 동작합니다.
+
+| 키 | 기능 |
+|---|---|
+| Ctrl+S | 저장 |
+| Ctrl+F | 검색·바꾸기 창 열기 |
+| Enter / Shift+Enter | (검색 창에서) 다음 / 이전 결과 |
+| Esc | 검색 창·대화상자 닫기 |
+| Ctrl+Z | 되돌리기 |
+| Ctrl+Y | 다시 실행 |
+| 화살표, Home, End, PgUp, PgDn | 커서 이동 |
+
+## 사용 기술
+
+| 구분 | 사용 |
+|---|---|
+| 언어·화면 | TypeScript, React 19 |
+| 개발 서버·빌드 | Vite |
+| 저장 | localStorage, File API, Blob |
+| 테스트 | Vitest, jsdom |
+| 코드 검사 | oxlint |
+
+편집기 라이브러리(CodeMirror, Monaco 등)는 쓰지 않았습니다. 토큰화, 괄호 검사, 검색, 되돌리기는 모두 직접 구현했습니다.
+
+## 폴더 구조
+
+```
+src/
+├── App.tsx            전체 화면과 상태 연결
+├── types.ts           공통 타입(Token, SyntaxReport, Snapshot 등)
+├── components/        화면 컴포넌트
+│   ├── Editor.tsx           입력 칸(textarea)과 색 표시 층을 겹친 편집 영역
+│   ├── HighlightLayer.tsx   토큰마다 색을 입혀 그리는 층
+│   ├── FindReplacePanel.tsx 검색·바꾸기 창
+│   └── Toolbar, TabBar, StatusBar, 각종 대화상자
+├── hooks/             React와 로직을 잇는 훅(useSearch, useUndo, useSyntaxReport)
+└── logic/             화면과 상관없는 로직(모두 단위 테스트 있음)
+    ├── Tokenizer.ts         본문을 토큰 10종으로 나눔
+    ├── SyntaxChecker.ts     스택으로 괄호 짝 검사
+    ├── SearchEngine.ts      검색, 다음·이전, 모두 바꾸기
+    ├── HistoryManager.ts    undo·redo 두 스택
+    ├── UndoController.ts    기록 시점(0.5초 묶기, 한글 조합 처리)
+    ├── ShortcutManager.ts   단축키
+    ├── FileManager.ts       새 파일·열기·저장·다운로드·복원
+    ├── StorageService.ts    localStorage 읽기·쓰기
+    └── AutoSaver.ts         15초 자동 저장
+docs/
+├── decisions.md       설계서와 달라진 결정과 그 이유
+└── interfaces.md      로직 클래스의 메서드 목록
+```
+
+## 구현 방식
+
+**색 표시: 두 층 겹치기.** textarea는 글자마다 색을 칠할 수 없습니다. 그래서 글자를 투명하게 한 textarea 아래에, 토큰마다 색을 입힌 `<pre>` 층을 같은 자리에 겹쳤습니다. 입력과 커서는 textarea가 맡고, 보이는 색은 아래 층이 그립니다. 두 층의 글꼴, 크기, 줄 간격, 탭 폭, 스크롤 위치를 같게 맞추고, 괄호 강조는 글자 폭이 바뀌지 않도록 `border` 대신 `outline`으로 그립니다.
+
+**토큰화.** `Tokenizer`가 본문을 앞에서부터 한 번만 읽어 keyword, identifier, number, string, char, comment, preprocessor, bracket, symbol, space 10종으로 나눕니다(O(n)). 주석과 문자열을 먼저 읽기 때문에 그 안의 괄호는 괄호 토큰이 되지 않습니다. 토큰을 이어 붙이면 원문과 정확히 같아서, 색 표시 층은 토큰만 따라가며 본문 전체를 그립니다.
+
+**괄호 검사: 스택.** `SyntaxChecker`가 괄호 토큰만 보면서 여는 괄호는 스택에 넣고, 닫는 괄호가 나오면 꺼내 짝을 맞춥니다(O(n)). 닫는 괄호가 맨 위와 종류가 달라도 스택 안쪽에 같은 종류가 있으면 그 위의 괄호만 짝 없음으로 처리합니다. 그래서 `int main() { if (a { } }`처럼 `)` 하나가 빠진 코드에서 오류가 번지지 않고 실제로 빠진 곳 하나만 표시됩니다.
+
+**되돌리기: 두 스택.** 파일마다 undo 스택과 redo 스택을 두고, 바뀌기 직전의 본문과 커서 위치를 기록합니다. 0.5초 안에 이어 친 글자는 한 단계로 묶고, 붙여넣기·잘라내기·모두 바꾸기는 바로 한 단계로 기록합니다. 바뀌기 직전 상태는 `beforeinput` 이벤트로 받고, 브라우저 자체 되돌리기는 막아서 기록이 어긋나지 않게 했습니다. 한글을 조합하는 중에는 기록하지 않습니다. 기록은 100단계, 10MB까지 보관합니다.
+
+설계서와 달라진 부분은 [docs/decisions.md](docs/decisions.md)에 이유와 함께 정리했습니다.
+
+## 테스트
+
+```bash
+pnpm test
+```
+
+로직과 주요 컴포넌트를 Vitest 단위 테스트 232개(파일 16개)로 확인합니다. 닫히지 않은 주석, 문자열 안의 괄호, `1e-5` 같은 지수 표기 숫자, 한글 조합 중 되돌리기처럼 경계가 되는 경우를 중심으로 작성했습니다.
+
+## 알려진 제한
+
+- 파일은 브라우저 저장소에 저장되므로 브라우저 데이터를 지우면 사라지고, 전체 용량이 약 5MB로 제한됩니다. 오래 보관할 파일은 다운로드해 두세요.
+- 한 파일의 최대 크기는 1MB입니다.
+- 문법 검사는 괄호 짝과 닫히지 않은 주석·문자열·문자까지입니다. 세미콜론 누락 같은 다른 문법 오류는 검사하지 않습니다.
+- 주로 Chrome에서 확인했고, Safari에서는 일부 화면만 확인했습니다.
+
+## 팀
+
+팀 Editor · 2026년 2학기 소프트웨어 프로젝트
+
+| 이름 | 맡은 부분 |
+|---|---|
+| 김민서 (팀장) | 화면 구성, 파일 관리, 저장·자동 저장·복원 |
+| 이재성 | 토큰화·문법 검사, 색 표시 층, 검색·바꾸기, 되돌리기, 단축키 |
